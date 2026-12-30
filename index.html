@@ -1,0 +1,101 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bible Family Tree</title>
+<script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:Georgia,serif;background:#14110f;color:#eee;display:flex;height:100vh;overflow:hidden}
+#main{flex:1;position:relative}#bar{position:absolute;top:10px;left:10px;z-index:5;display:flex;gap:8px}
+button,input{background:#2a231d;color:#eee;border:1px solid #6b5636;padding:7px 12px;border-radius:6px;font-size:14px}button.on{background:#8a6a2f}
+svg{width:100%;height:100%}#panel{width:340px;background:#1d1815;border-left:1px solid #4a3b28;padding:18px;overflow:auto}
+h2{margin:0 0 4px;color:#e6c777}.meta{font-size:13px;color:#bbb;margin:6px 0}.card{background:#2a231d;border-left:3px solid #e6c777;padding:10px;margin:10px 0;border-radius:4px;font-size:13px}
+a{color:#8ec5ff}.tag{font-size:11px;padding:2px 6px;border-radius:8px;background:#444;margin-left:6px}
+.link{fill:none;stroke:#6b5636;stroke-width:1.6}.link.hl{stroke:#e6c777;stroke-width:3.5}
+.node rect{fill:#2a231d;stroke:#c9a24b;stroke-width:2;cursor:pointer}.node.hl rect{fill:#4a3a1c;stroke:#e6c777;stroke-width:3}.node.disc rect{stroke:#6fd3a0}
+.node text{fill:#eee;font-size:13px;pointer-events:none}.axis text{fill:#aaa}.axis path,.axis line{stroke:#555}
+.bar{cursor:pointer;fill:#8a6a2f}.bar.hl{fill:#e6c777}
+</style></head><body>
+<div id="main"><div id="bar"><button id="b1" class="on">Tree</button><button id="b2">Timeline</button><input id="q" placeholder="Search a name..."></div><svg></svg></div>
+<div id="panel"><h2>Bible Family Tree</h2><div class="meta">Click anyone. Green rings mark people with archaeology or manuscript notes. Years are Anno Mundi (from creation), calculated from the Genesis 5 and 11 ages in the Masoretic text; other chronologies differ, so treat them as relative, not absolute.</div></div>
+<script>
+const P=[
+{id:"adam",name:"Adam",f:null,age:130,life:930,refs:["Gen 1:26-27","Gen 5:1-5"],note:"First man, with Eve (Gen 3:20). Eve's own birth age is not given.",kids:"Cain, Abel, Seth, and other sons and daughters",d:[{t:"Genesis in the Dead Sea Scrolls",ev:"manuscript",c:"confirmed",refs:["Gen 1:1"],x:"Fragments of Genesis were found among the Dead Sea Scrolls at Qumran, the oldest Hebrew copies of the book.",u:"https://en.wikipedia.org/wiki/Dead_Sea_Scrolls"}]},
+{id:"cain",name:"Cain",f:"adam",age:null,life:null,refs:["Gen 4:1-17"],note:"Killed Abel; built a city named after his son Enoch."},
+{id:"abel",name:"Abel",f:"adam",age:null,life:null,refs:["Gen 4:1-8"],note:"Shepherd killed by Cain."},
+{id:"seth",name:"Seth",f:"adam",age:105,life:912,refs:["Gen 4:25","Gen 5:6-8"],note:"Born after Abel's death."},
+{id:"enosh",name:"Enosh",f:"seth",age:90,life:905,refs:["Gen 5:6-11"],note:"At this time people began to call upon the name of the LORD (Gen 4:26)."},
+{id:"kenan",name:"Kenan",f:"enosh",age:70,life:910,refs:["Gen 5:9-14"]},
+{id:"mahalalel",name:"Mahalalel",f:"kenan",age:65,life:895,refs:["Gen 5:12-17"]},
+{id:"jared",name:"Jared",f:"mahalalel",age:162,life:962,refs:["Gen 5:15-20"]},
+{id:"enoch",name:"Enoch",f:"jared",age:65,life:365,refs:["Gen 5:18-24"],note:"Walked with God, and was no more, for God took him."},
+{id:"methuselah",name:"Methuselah",f:"enoch",age:187,life:969,refs:["Gen 5:21-27"],note:"Longest recorded lifespan."},
+{id:"lamech",name:"Lamech",f:"methuselah",age:182,life:777,refs:["Gen 5:25-31"]},
+{id:"noah",name:"Noah",f:"lamech",age:500,life:950,refs:["Gen 5:28-32","Gen 6-9"],note:"Father of Shem, Ham and Japheth; the flood came when he was 600.",kids:"Shem, Ham, Japheth"},
+{id:"ham",name:"Ham",f:"noah",age:null,life:null,refs:["Gen 10:6-20"],note:"Ancestor of Cush, Egypt, Put and Canaan."},
+{id:"japheth",name:"Japheth",f:"noah",age:null,life:null,refs:["Gen 10:2-5"]},
+{id:"shem",name:"Shem",f:"noah",age:100,life:600,refs:["Gen 11:10-11"],note:"Fathered Arpachshad two years after the flood.",birthOverride:"noah+500"},
+{id:"arpachshad",name:"Arpachshad",f:"shem",age:35,life:438,refs:["Gen 11:12-13"]},
+{id:"shelah",name:"Shelah",f:"arpachshad",age:30,life:433,refs:["Gen 11:14-15"]},
+{id:"eber",name:"Eber",f:"shelah",age:34,life:464,refs:["Gen 11:16-17"],note:"Often linked to the word Hebrew."},
+{id:"peleg",name:"Peleg",f:"eber",age:30,life:239,refs:["Gen 10:25","Gen 11:18-19"],note:"In his days the earth was divided."},
+{id:"reu",name:"Reu",f:"peleg",age:32,life:239,refs:["Gen 11:20-21"]},
+{id:"serug",name:"Serug",f:"reu",age:30,life:230,refs:["Gen 11:22-23"]},
+{id:"nahor",name:"Nahor",f:"serug",age:29,life:148,refs:["Gen 11:24-25"]},
+{id:"terah",name:"Terah",f:"nahor",age:70,life:205,refs:["Gen 11:24-32"],note:"Left Ur of the Chaldeans for Canaan but settled in Haran.",d:[{t:"Ur of the Chaldeans",ev:"archaeology",c:"supported",refs:["Gen 11:31"],x:"Ur in southern Mesopotamia was excavated in the 1920s-30s and is widely identified as the city named in Genesis, though the identification is debated.",u:"https://en.wikipedia.org/wiki/Ur"}]},
+{id:"abraham",name:"Abraham",f:"terah",age:100,life:175,refs:["Gen 12-25"],note:"Called by God; father of Isaac and Ishmael. Isaac was born when Abraham was 100 (Gen 21:5).",kids:"Isaac, Ishmael and others",d:[{t:"Abraham's tamarisk at Beersheba",ev:"archaeology",c:"debated",refs:["Gen 21:33"],x:"Abraham planted a tamarisk at Beersheba. Tel Beersheba is the site linked to the narratives; the tree is generally identified as Tamarix, species debated. Evidence for tamarisk remains there needs a primary report before you rely on it.",u:"https://en.wikipedia.org/wiki/Tel_Be'er_Sheva"}]},
+{id:"isaac",name:"Isaac",f:"abraham",age:60,life:180,refs:["Gen 21:1-5","Gen 25:26","Gen 35:28"],note:"Father of Esau and Jacob (born when Isaac was 60)."},
+{id:"jacob",name:"Jacob",f:"isaac",age:null,life:147,refs:["Gen 25:26","Gen 47:28","Gen 32:28"],note:"Renamed Israel; father of the twelve tribes."}
+];
+const PL={"adam": "Eden", "cain": "East of Eden", "abel": "East of Eden", "seth": "Beyond Eden", "noah": "Ararat region", "shem": "Post-flood earth", "terah": "Ur to Haran", "abraham": "Canaan, Beersheba", "isaac": "Beersheba, Gerar", "jacob": "Haran, Canaan"};
+const B=Object.fromEntries(P.map(p=>[p.id,p]));
+P.forEach(p=>{if(p.id==="adam")p.by=0;});
+function birth(p){if(p.by!==undefined)return p.by;if(!p.f){return 0}
+ const par=B[p.f];const pb=birth(par);
+ if(p.id==="shem"){return p.by=birth(B.noah)+500+2-2+0}
+ if(par.id==="noah"&&(p.id==="ham"||p.id==="japheth"))return p.by=pb+500;
+ if(p.id==="cain"||p.id==="abel")return p.by=pb+ (p.id==="cain"?1:2);
+ if(p.id==="isaac")return p.by=pb+100;
+ if(p.id==="jacob")return p.by=birth(B.isaac)+60;
+ const a=p.age==null?0:p.age;
+ const ch=P.filter(x=>x.f===p.f&&x.age!=null);
+ return p.by=pb+(B[p.f].age||0);}
+P.forEach(p=>{p.by=undefined;});B.adam.by=0;
+P.forEach(p=>{if(p.id==="shem")return;birth(p)});
+B.shem.by=undefined;B.shem.by=B.noah.by+500;
+B.arpachshad.by=undefined;B.arpachshad.by=B.shem.by+100;
+["shelah","eber","peleg","reu","serug","nahor","terah","abraham"].forEach(i=>{B[i].by=undefined});
+["shelah","eber","peleg","reu","serug","nahor","terah"].forEach(i=>{const p=B[i];p.by=B[p.f].by+B[p.f].age});
+B.abraham.by=B.terah.by+70;B.isaac.by=B.abraham.by+100;B.jacob.by=B.isaac.by+60;
+P.forEach(p=>{p.dy=p.life!=null?p.by+p.life:null});
+const esv=r=>"https://www.esv.org/"+encodeURIComponent(r.replace("Gen","Genesis"))+"/";
+const root=d3.stratify().id(d=>d.id).parentId(d=>d.f)(P);
+const svg=d3.select("svg"),g=svg.append("g");
+const zoom=d3.zoom().scaleExtent([.2,3]).on("zoom",e=>g.attr("transform",e.transform));svg.call(zoom);
+let sel=null,mode="tree";
+function path(id){const s=new Set();while(id){s.add(id);id=B[id].f}return s}
+function show(p){sel=p.id;const pa=path(p.id);
+ const yrs=p.by!=null?`Born AM ${p.by}`+(p.dy!=null?`, died AM ${p.dy}`:""):"";
+ let h=`<h2>${p.name}</h2><div class="meta">${p.f?"Son of "+B[p.f].name:"First man"}${p.kids?" &middot; Children: "+p.kids:""}</div>`;
+ if(p.age)h+=`<div class="meta">Age at birth of ${P.find(x=>x.f===p.id&&x.by>=p.by)?"next in line":"son"}: ${p.age}${p.life?" &middot; Lifespan: "+p.life:""}</div>`;
+ h+=`<div class="meta">${yrs}</div>`;if(p.note)h+=`<p>${p.note}</p>`;
+ h+=`<div class="meta">ESV: `+p.refs.map(r=>`<a target="_blank" href="${esv(r)}">${r}</a>`).join(", ")+`</div>`;
+ if(p.d)p.d.forEach(d=>{h+=`<div class="card"><b>${d.t}</b><span class="tag">${d.ev}</span><span class="tag">${d.c}</span><p>${d.x}</p>ESV: `+d.refs.map(r=>`<a target="_blank" href="${esv(r)}">${r}</a>`).join(", ")+` &middot; <a target="_blank" href="${d.u}">Research</a></div>`});
+ h+=`<div class="meta">Line to Adam: ${[...pa].reverse().map(i=>B[i].name).join(" &rarr; ")}</div>`;
+ document.getElementById("panel").innerHTML=h;draw();}
+function drawTree(){const L=d3.tree().nodeSize([62,190])(root);const pa=sel?path(sel):new Set();
+ g.append("g").selectAll("path").data(L.links()).join("path").attr("class",d=>"link"+(pa.has(d.target.id)&&pa.has(d.source.id)?" hl":"")).attr("d",d3.linkHorizontal().x(d=>d.y).y(d=>d.x));
+ const n=g.append("g").selectAll("g").data(L.descendants()).join("g").attr("class",d=>"node"+(pa.has(d.id)?" hl":"")+(B[d.id].d?" disc":"")).attr("transform",d=>`translate(${d.y},${d.x})`).on("click",(e,d)=>show(B[d.id]));
+ n.append("rect").attr("x",0).attr("y",-24).attr("width",140).attr("height",48).attr("rx",8);
+ n.append("text").attr("x",8).attr("y",-6).attr("font-weight","bold").attr("font-size",14).text(d=>d.data.name+(B[d.id].d?" \u2605":""));
+ n.append("text").attr("x",8).attr("y",8).attr("font-size",10).attr("fill","#bbb").text(d=>B[d.id].by!=null?"AM "+B[d.id].by+(B[d.id].dy!=null?" - "+B[d.id].dy:""):"");
+ n.append("text").attr("x",8).attr("y",20).attr("font-size",10).attr("fill","#e6c777").text(d=>PL[d.id]?"\u2316 "+PL[d.id]:"");}
+function drawTime(){const ps=P.filter(p=>p.by!=null);const W=1100,h=26;const x=d3.scaleLinear().domain([0,2300]).range([120,W]);
+ g.append("g").attr("class","axis").attr("transform","translate(0,20)").call(d3.axisTop(x).ticks(12).tickFormat(d=>"AM "+d));
+ const pa=sel?path(sel):new Set();
+ ps.forEach((p,i)=>{const end=p.dy!=null?p.dy:p.by+60;
+  g.append("text").attr("x",112).attr("y",56+i*h).attr("text-anchor","end").attr("fill","#eee").attr("font-size",13).text(p.name);
+  g.append("rect").attr("class","bar"+(pa.has(p.id)?" hl":"")).attr("x",x(p.by)).attr("y",42+i*h).attr("width",Math.max(4,x(end)-x(p.by))).attr("height",16).attr("rx",3).attr("opacity",p.dy==null?.5:1).on("click",()=>show(p)).append("title").text(p.name+" AM "+p.by+(p.dy!=null?"-"+p.dy:""));});}
+function draw(){g.selectAll("*").remove();mode==="tree"?drawTree():drawTime();}
+function setMode(m){mode=m;b1.className=m==="tree"?"on":"";b2.className=m==="time"?"on":"";svg.call(zoom.transform,d3.zoomIdentity.translate(60,m==="tree"?window.innerHeight/2:30));draw();}
+b1.onclick=()=>setMode("tree");b2.onclick=()=>setMode("time");
+q.oninput=()=>{const v=q.value.toLowerCase();const p=P.find(x=>x.name.toLowerCase().startsWith(v));if(v&&p)show(p)};
+setMode("tree");
+</script></body></html>
